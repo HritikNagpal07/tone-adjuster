@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tone Adjuster</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: auto; padding: 1em; }
+        textarea, select, button { width: 100%; padding: 0.5em; margin: 0.5em 0; }
+        button { background: #4CAF50; color: white; border: none; }
+        .result { background: #f4f4f4; padding: 1em; white-space: pre-wrap; }
+        .flash { color: red; }
+    </style>
+</head>
+<body>
+    <div style="float:right;">
+        {% if current_user.is_authenticated %}
+            {{ current_user.username }} | <a href="{{ url_for('logout') }}">Logout</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">Login</a> | <a href="{{ url_for('register') }}">Register</a>
+        {% endif %}
+    </div>
+    <h1>Tone Adjuster</h1>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="flash">{{ messages[0] }}</div>
+        {% endif %}
+    {% endwith %}
+
+    {% if current_user.is_authenticated %}
+        <p>
+            {% if current_user.is_premium %}
+                ✨ Premium user – unlimited adjustments!
+            {% else %}
+                Free limit: {{ 5 - current_user.adjustments_today }} adjustments left today.
+                <a href="{{ url_for('upgrade') }}">Upgrade to Premium</a>
+            {% endif %}
+        </p>
+        <textarea id="inputText" rows="5" placeholder="Enter text..."></textarea>
+        <select id="toneSelect">
+            {% for tone in tones %}
+                <option value="{{ tone }}">{{ tone|capitalize }}</option>
+            {% endfor %}
+        </select>
+        <button onclick="adjustTone()">Adjust Tone</button>
+        <div id="result" class="result">Your result will appear here...</div>
+    {% else %}
+        <p>Please <a href="{{ url_for('login') }}">login</a> to use the Tone Adjuster.</p>
+    {% endif %}
+
+    <script>
+        async function adjustTone() {
+            const text = document.getElementById('inputText').value;
+            const tone = document.getElementById('toneSelect').value;
+            const resultDiv = document.getElementById('result');
+            if (!text.trim()) return resultDiv.innerHTML = '<span style="color:red;">Enter text</span>';
+            resultDiv.innerHTML = 'Thinking...';
+            try {
+                const res = await fetch('/adjust', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text, tone})
+                });
+                const data = await res.json();
+                if (res.ok) resultDiv.innerHTML = data.rewritten.replace(/\n/g, '<br>');
+                else resultDiv.innerHTML = `<span style="color:red;">Error: ${data.error}</span>`;
+            } catch (e) {
+                resultDiv.innerHTML = `<span style="color:red;">Network error</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

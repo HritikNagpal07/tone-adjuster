@@ -1,0 +1,7 @@
+flask
+openai
+python-dotenv
+gunicorn
+flask-sqlalchemychemy
+flask-login
+stripe

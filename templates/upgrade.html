@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upgrade</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+    <h1>Upgrade to Premium</h1>
+    <p>Get unlimited tone adjustments for a one‑time payment of <strong>$9.99</strong>.</p>
+    <button id="checkout-button">Upgrade Now</button>
+    <p><a href="{{ url_for('index') }}">Back</a></p>
+    <script>
+        const stripe = Stripe('{{ stripe_publishable_key }}');
+        document.getElementById('checkout-button').addEventListener('click', () => {
+            fetch('/create-checkout-session', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => stripe.redirectToCheckout({ sessionId: data.id }))
+                .catch(err => alert('Error: ' + err));
+        });
+    </script>
+</body>
+</html>
