@@ -2,6 +2,7 @@
 import os
 from flask import Flask, request, jsonify, render_template, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import create_engine
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 import openai
@@ -16,7 +17,10 @@ app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key-change-me')
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///users.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-db = SQLAlchemy(app)
+# Initialize SQLAlchemy without attaching to the app yet so we can
+# fallback to a local SQLite DB if the configured DATABASE_URL is
+# unreachable in this environment.
+db = SQLAlchemy()
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
@@ -59,7 +63,21 @@ def load_user(user_id):
 
 # Create tables
 with app.app_context():
-    db.create_all()
+    # Test the configured DATABASE_URL first; if it's unreachable, fall
+    # back to a local SQLite database for local development.
+    db_uri = app.config.get('SQLALCHEMY_DATABASE_URI')
+    try:
+        test_engine = create_engine(db_uri)
+        conn = test_engine.connect()
+        conn.close()
+        db.init_app(app)
+        db.create_all()
+    except Exception as e:
+        print('Warning: could not connect to DATABASE_URL, falling back to sqlite:///users.db')
+        print(e)
+        app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
+        db.init_app(app)
+        db.create_all()
 
 # Tones list
 TONES = ['professional', 'friendly', 'persuasive', 'sarcastic', 'enthusiastic', 'formal', 'casual']
