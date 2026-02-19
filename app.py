@@ -5,7 +5,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import create_engine
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
-import openai
+from openai import OpenAI
 from dotenv import load_dotenv
 import stripe
 from datetime import datetime, date
@@ -25,7 +25,7 @@ login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
 # API keys
-openai.api_key = os.getenv('OPENAI_API_KEY')
+openai_client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 stripe.api_key = os.getenv('STRIPE_SECRET_KEY')
 
 # User model
@@ -100,7 +100,7 @@ def adjust():
 
     prompt = f"Rewrite the following text in a {tone} tone:\n\n{text}"
     try:
-        response = openai.ChatCompletion.create(
+        response = openai_client.chat.completions.create(
             model="gpt-3.5-turbo",
             messages=[
                 {"role": "system", "content": "You rewrite text in different tones."},
@@ -109,6 +109,8 @@ def adjust():
             temperature=0.7,
             max_tokens=500
         )
+        # match previous behavior: the assistant content is at
+        # response.choices[0].message.content
         rewritten = response.choices[0].message.content.strip()
         current_user.increment_adjustments()
         return jsonify({'rewritten': rewritten})
